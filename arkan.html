@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ku">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سیستەمێ پێشکەفتی یێ کالۆریان</title>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --success: #059669;
+            --danger: #dc2626;
+            --bg: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background-color: var(--bg);
+            direction: rtl;
+            display: flex;
+            justify-content: center;
+            padding: 20px;
+            margin: 0;
+        }
+
+        .container {
+            background: white;
+            width: 100%;
+            max-width: 600px;
+            padding: 25px;
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+        }
+
+        .header {
+            text-align: center;
+            border-bottom: 2px solid #f1f5f9;
+            padding-bottom: 15px;
+            margin-bottom: 20px;
+        }
+
+        .day-counter {
+            background: #eef2ff;
+            color: var(--primary);
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            padding: 15px;
+            border-radius: 15px;
+            text-align: center;
+            border: 1px solid #e2e8f0;
+        }
+
+        .stat-box.level { background: linear-gradient(135deg, #2563eb, #7c3aed); color: white; grid-column: span 2; }
+        .stat-box h3 { margin: 5px 0; font-size: 1.5rem; }
+        .stat-box span { font-size: 0.85rem; opacity: 0.9; }
+
+        .input-section {
+            background: #f1f5f9;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 20px;
+        }
+
+        .input-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 0.9rem; }
+        
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 1rem;
+        }
+
+        .btn-row { display: flex; gap: 10px; }
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .btn-burn { background-color: var(--success); }
+        .btn-eat { background-color: var(--danger); }
+        button:active { transform: scale(0.98); }
+
+        .history-section {
+            border-top: 2px solid #f1f5f9;
+            padding-top: 20px;
+        }
+
+        .history-list {
+            max-height: 250px;
+            overflow-y: auto;
+            margin-top: 10px;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 0.85rem;
+        }
+
+        .type-burn { color: var(--success); font-weight: bold; }
+        .type-eat { color: var(--danger); font-weight: bold; }
+        
+        .reset-btn {
+            background: none;
+            color: #94a3b8;
+            font-size: 0.7rem;
+            margin-top: 20px;
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <span class="day-counter" id="day-display">ڕۆژا 1 ژ 250</span>
+        <h1>چاڤدێریا کالۆریان</h1>
+    </div>
+
+    <div class="stats-grid">
+        <div class="stat-box level">
+            <span>ئاستێ پێشکەفتنێ (Level)</span>
+            <h3 id="level-val">0</h3>
+        </div>
+        <div class="stat-box">
+            <span>کالۆریێن ماین</span>
+            <h3 id="rem-val">115,500</h3>
+        </div>
+        <div class="stat-box" style="border-color: #fca5a5;">
+            <span>سزایێ ماى (Penalty)</span>
+            <h3 id="penalty-val" style="color: var(--danger);">0</h3>
+        </div>
+    </div>
+
+    <div class="input-section">
+        <p id="today-task" style="font-weight: bold; color: var(--primary); text-align: center; margin-bottom: 15px;"></p>
+        
+        <div class="input-group">
+            <label>ژمارەیا کالۆریان بنڤیسە:</label>
+            <input type="number" id="main-input" placeholder="بۆ نموونە: 500">
+        </div>
+
+        <div class="btn-row">
+            <button class="btn-burn" onclick="handleAction('burn')">من سۆتاندن 🔥</button>
+            <button class="btn-eat" onclick="handleAction('eat')">من زێدە خوارن 🍔</button>
+        </div>
+    </div>
+
+    <div class="history-section">
+        <h4 style="margin: 0;">لیستا ڕۆژانە و چالاکیان:</h4>
+        <div id="history-list" class="history-list">
+            </div>
+    </div>
+
+    <center><button class="reset-btn" onclick="resetAll()">دەسپێکرنەڤە ژ نوو (Reset)</button></center>
+</div>
+
+<script>
+    // دەسپێکێ داتایان بار دکەین
+    let data = JSON.parse(localStorage.getItem('calorie_app_data')) || {
+        remaining: 115500,
+        penalty: 0,
+        day: 1,
+        history: []
+    };
+
+    const DAILY_GOAL = 500;
+    const MAX_DAYS = 250;
+    const TOTAL_START = 115500;
+
+    function updateUI() {
+        document.getElementById('rem-val').innerText = data.remaining.toLocaleString();
+        document.getElementById('penalty-val').innerText = data.penalty.toLocaleString();
+        document.getElementById('day-display').innerText = `ڕۆژا ${data.day} ژ ${MAX_DAYS}`;
+        
+        // حسابکرنا لێڤڵى
+        let burntTotal = TOTAL_START - data.remaining;
+        let progress = Math.floor((burntTotal / TOTAL_START) * 100);
+        document.getElementById('level-val').innerText = progress < 0 ? 0 : (progress > 100 ? 100 : progress);
+
+        // ئارمانجا ئەڤڕۆ
+        document.getElementById('today-task').innerText = `ئارمانجا ئەڤڕۆ: ${DAILY_GOAL + data.penalty} کالۆری`;
+
+        // نووکرنا لیستێ
+        const listDiv = document.getElementById('history-list');
+        listDiv.innerHTML = '';
+        data.history.slice().reverse().forEach(item => {
+            const div = document.createElement('div');
+            div.className = 'history-item';
+            div.innerHTML = `
+                <span>${item.date}</span>
+                <span class="${item.type === 'burn' ? 'type-burn' : 'type-eat'}">
+                    ${item.type === 'burn' ? 'سۆتاندن -' : 'خوارن +'} ${item.amount}
+                </span>
+                <span>ڕۆژا ${item.day}</span>
+            `;
+            listDiv.appendChild(div);
+        });
+    }
+
+    function handleAction(type) {
+        let amount = parseInt(document.getElementById('main-input').value);
+        if (isNaN(amount) || amount <= 0) {
+            alert("تکایە ژمارەکا درست بنڤیسە!");
+            return;
+        }
+
+        let now = new Date().toLocaleDateString('ku-IQ') + " " + new Date().toLocaleTimeString('ku-IQ', {hour: '2-digit', minute:'2-digit'});
+
+        if (type === 'burn') {
+            data.remaining -= amount;
+            
+            // حسابکرنا سزا و ئارمانجێ
+            let targetForToday = DAILY_GOAL + data.penalty;
+            if (amount >= targetForToday) {
+                data.penalty = 0; // ئارمانج بجهـ هات، سزا نەما
+            } else {
+                data.penalty = targetForToday - amount; // یا مایی دێ چیتە سەر سزای
+            }
+        } else {
+            // ئەگەر خوارن بیت، دێ چیتە سەر کالۆریێن گشتى و سزا ژى زێدە بیت
+            data.remaining += amount;
+            data.penalty += amount;
+        }
+
+        // زێدەکرن بۆ مێژوویێ
+        data.history.push({
+            date: now,
+            type: type,
+            amount: amount,
+            day: data.day
+        });
+
+        // ئەگەر سۆتاندن هەبیت یان ڕۆژ خلاس بیت (لێرە هەر کلیکەک وەک چالاکیەکا ڕۆژێ دهێتە هژمارتن)
+        // تو دشێی ڤێ بگۆهۆڕی ئەگەر تە بڤێت ڕۆژ ب دەستێ تە بیت
+        if(type === 'burn' && amount >= (DAILY_GOAL + data.penalty - amount)) {
+             // د ڕۆژا دی دا دێ ڕۆژا نوو دەسپێ کەت
+        }
+
+        saveAndRefresh();
+    }
+
+    // زێدەکرنا دوگمەکێ بۆ چوونا ڕۆژا دی (بژاردەیە)
+    // لێرە سیستەم هەر چالاکیێ تۆمار دکەت، هەروەسا تو دشێی بێژی "خلاسکرنا ڕۆژێ"
+    
+    function saveAndRefresh() {
+        localStorage.setItem('calorie_app_data', JSON.stringify(data));
+        updateUI();
+        document.getElementById('main-input').value = '';
+    }
+
+    function resetAll() {
+        if(confirm("تۆ پشت ڕاستى هەمی داتایێن تە ژناڤ بچن؟")) {
+            localStorage.clear();
+            location.reload();
+        }
+    }
+
+    // دەسپێکا کارى
+    updateUI();
+</script>
+
+</body>
+</html>
